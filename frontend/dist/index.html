@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>anondrop</title>
+<style>
+  :root {
+    --bg: #070b16; --panel: #0e1422; --panel-2: #131b2e; --line: #1e2940;
+    --text: #e8ecf4; --muted: #8a97b2; --accent: #4d7cff; --accent-2: #6f9bff;
+    --ok: #3ddc91; --warn: #ffb454;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #111c33 0%, var(--bg) 60%);
+    color: var(--text); font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+  }
+  header { display: flex; align-items: center; gap: 12px; padding: 22px 20px; max-width: 760px; margin: 0 auto; }
+  .logo { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 18px var(--accent); }
+  .brand { font-weight: 700; letter-spacing: .5px; font-size: 18px; }
+  .brand span { color: var(--accent-2); }
+  main { max-width: 760px; margin: 0 auto; padding: 8px 20px 60px; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 18px 0 6px; font-weight: 650; }
+  .sub { color: var(--muted); margin: 0 0 26px; font-size: 15px; }
+  .card { background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+  .drop { border: 1.5px dashed #2a3a5e; border-radius: 14px; padding: 38px 18px; text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+  .drop:hover, .drop.over { border-color: var(--accent); background: #0c142a; }
+  .drop b { color: var(--accent-2); }
+  .drop small { display:block; color: var(--muted); margin-top: 8px; }
+  .files { margin-top: 16px; display:none; }
+  .files.show { display:block; }
+  .fitem { display:flex; align-items:center; gap:10px; background:#0a1124; border:1px solid var(--line); border-radius:10px; padding:9px 12px; margin-bottom:8px; }
+  .fitem .fn { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; }
+  .fitem .fs { color:var(--muted); font-size:12px; white-space:nowrap; }
+  .fitem .rm { width:auto; margin:0; padding:4px 9px; font-size:13px; background:transparent; color:var(--muted); border:1px solid var(--line); border-radius:8px; line-height:1; }
+  .fitem .rm:hover { color:#ff6b6b; border-color:#ff6b6b; background:transparent; }
+  .ftot { color:var(--muted); font-size:12px; margin-top:2px; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 18px; }
+  .field { flex: 1; min-width: 160px; }
+  label { display:block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  select, input { width: 100%; background: #0a1124; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; font-size: 14px; }
+  .check { display:flex; align-items:center; gap:10px; margin-top: 18px; color: var(--muted); font-size: 14px; }
+  .check input { width: auto; }
+  button { margin-top: 20px; width: 100%; background: var(--accent); color: #fff; border: 0; border-radius: 11px; padding: 14px; font-size: 15px; font-weight: 600; cursor: pointer; transition: background .15s; }
+  button:hover { background: var(--accent-2); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .bar { height: 8px; background: #0a1124; border-radius: 6px; overflow: hidden; margin-top: 18px; display:none; }
+  .bar > i { display:block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .barlabel { color: var(--muted); font-size: 12px; margin-top: 6px; text-align:center; display:none; }
+  .result { display:none; margin-top: 20px; }
+  .linkbox { display:flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .linkbox input { font-family: ui-monospace, monospace; font-size: 13px; flex: 1; min-width: 180px; }
+  .copy, .openlink { width: auto; margin: 0; padding: 0 16px; white-space: nowrap; }
+  .openlink { background: transparent; color: var(--accent-2); border: 1px solid var(--accent); }
+  .openlink:hover { background: #0c142a; }
+  .qrwrap { display:flex; flex-direction:column; align-items:center; margin-top: 18px; }
+  .qrbox { background:#fff; padding:12px; border-radius:12px; line-height:0; }
+  .qrbox img { display:block; width:160px; height:160px; image-rendering: pixelated; }
+  .qrcap { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .note { color: var(--muted); font-size: 13px; margin-top: 12px; }
+  .note b { color: var(--warn); }
+  .foot { text-align:center; color: var(--muted); font-size: 12px; margin-top: 30px; }
+  .err { color: #ff6b6b; margin-top: 14px; font-size: 14px; display:none; }
+  .dl-title { font-size: 18px; margin-bottom: 4px; }
+  .centered { min-height: calc(100vh - 90px); display: flex; flex-direction: column; justify-content: center; }
+  .centered .foot { margin-top: 24px; }
+  /* PREVIEW+FAQ PATCH */
+  #dlZipList .fitem{cursor:default;}
+  /* ZIP PREVIEW PATCH */
+  .zprev{margin:0 0 8px 0;}
+  .zprev img{max-width:100%;max-height:300px;border-radius:10px;display:block;}
+  .zprev iframe{width:100%;height:340px;border:1px solid var(--line);border-radius:10px;background:#fff;}
+  .zprev pre{max-height:260px;overflow:auto;background:#0a1124;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13px;white-space:pre-wrap;word-break:break-word;}
+  .zitem{flex-direction:column;align-items:stretch;}
+  .zitem .zrow{display:flex;align-items:center;gap:10px;}
+  .zitem .zrow .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  #dlPreview img{max-width:100%;max-height:340px;border-radius:10px;display:block;}
+  #dlPreview iframe{width:100%;height:380px;border:1px solid var(--line);border-radius:10px;background:#fff;}
+  #dlPreview pre{max-height:300px;overflow:auto;background:#0a1124;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13px;white-space:pre-wrap;word-break:break-word;}
+  details.faq{margin-top:18px;border:1px solid var(--line);border-radius:12px;background:#0a1124;}
+  details.faq summary{cursor:pointer;padding:13px 16px;color:var(--accent-2);font-size:14px;font-weight:600;list-style:none;}
+  details.faq summary::-webkit-details-marker{display:none;}
+  details.faq summary::before{content:"?";display:inline-block;width:18px;height:18px;line-height:18px;text-align:center;border:1px solid var(--accent);border-radius:50%;margin-right:9px;font-size:12px;}
+  details.faq[open] summary{border-bottom:1px solid var(--line);}
+  details.faq .faqbody{padding:14px 16px;color:var(--muted);font-size:13px;line-height:1.6;}
+  details.faq .faqbody b{color:var(--text);}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"></div>
+  <div class="brand">anon<span>drop</span></div>
+</header>
+<main>
+  <section id="uploadView" style="display:none">
+    <h1>Share files. End-to-end encrypted.</h1>
+    <p class="sub">Encryption happens in your browser. The key only leaves your device inside the link &ndash; the server never sees it.</p>
+    <details class="faq">
+      <summary>How it works</summary>
+      <div class="faqbody">
+        Files are encrypted <b>in your browser</b> with AES-256-GCM before they are uploaded. The key lives only in the share link (after the <b>#</b>) and is <b>never sent to the server</b> &ndash; so the server only ever stores an encrypted blob. Add a password for a second factor, set an expiry, or enable burn-after-reading. If you lose the link (and password), the file cannot be recovered.
+      </div>
+    </details>
+    <div class="card">
+      <div class="drop" id="drop">
+        <b>Choose files</b> or drag them here
+        <small id="fileLabel">Up to 2 GB &middot; multiple files are bundled into a ZIP</small>
+      </div>
+      <input type="file" id="file" multiple style="display:none">
+      <div class="files" id="fileList"></div>
+      <div class="row">
+        <div class="field">
+          <label>Expires</label>
+          <select id="ttl">
+            <option value="1">1 hour</option>
+            <option value="24">24 hours</option>
+            <option value="168" selected>7 days</option>
+            <option value="720">30 days</option>
+            <option value="custom">Custom…</option>
+          </select>
+          <!-- TTL FLEX UI -->
+          <div id="ttlCustom" style="display:none;gap:8px;margin-top:8px">
+            <input type="number" id="ttlNum" min="1" step="1" value="3" style="flex:1;min-width:0">
+            <select id="ttlUnit" style="flex:1;min-width:0">
+              <option value="hours">hours</option>
+              <option value="days" selected>days</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="check">
+        <input type="checkbox" id="burn">
+        <label for="burn" style="margin:0">Delete after first download (burn after reading)</label>
+      </div>
+      <div class="check">
+        <input type="checkbox" id="pwOn">
+        <label for="pwOn" style="margin:0">Protect with password (in addition to the link)</label>
+      </div>
+      <div id="pwWrap" style="display:none;margin-top:10px">
+        <div style="display:flex;gap:8px">
+          <input type="text" id="pwInput" placeholder="Choose or generate a password" autocomplete="off" style="flex:1">
+          <button type="button" id="pwGen" style="width:auto;margin:0;padding:0 16px;white-space:nowrap;background:transparent;color:var(--accent-2);border:1px solid var(--accent)">Generate</button>
+        </div>
+        <div class="note" style="margin-top:8px">The password is never sent to the server and is not part of the link. Share it separately.</div>
+      </div>
+      <div style="margin-top:14px">
+        <label for="noteInput">Note for the recipient (optional)</label>
+        <textarea id="noteInput" rows="2" placeholder="Encrypted together with the file" style="width:100%;background:#0a1124;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:14px;resize:vertical;font-family:inherit"></textarea>
+      </div>
+      <button id="upBtn" disabled>Encrypt &amp; upload</button>
+      <div class="bar" id="bar"><i></i></div>
+      <div class="barlabel" id="barLabel"></div>
+      <div class="err" id="upErr"></div>
+      <div class="result" id="result">
+        <div style="color:var(--ok);font-weight:600;margin-bottom:6px">&#10003; Uploaded</div>
+        <label>Share this link:</label>
+        <div class="linkbox">
+          <input id="shareLink" readonly>
+          <button class="copy" id="copyBtn">Copy</button>
+          <button class="openlink" id="openBtn">Open link</button>
+        </div>
+        <div id="pwShow" style="display:none;margin-top:14px">
+          <label>Password (share separately):</label>
+          <div class="linkbox">
+            <input id="pwShareVal" readonly>
+            <button class="copy" id="pwCopyBtn">Copy</button>
+          </div>
+        </div>
+        <div class="qrwrap">
+          <div class="qrbox" id="qrbox"></div>
+        </div>
+        <button id="resetBtn" type="button" style="background:transparent;color:var(--accent-2);border:1px solid var(--accent)">Upload another</button>
+        <button id="delThisBtn" type="button" style="background:transparent;color:var(--muted);border:1px solid var(--line)">Delete this upload</button>
+        <div style="display:none">
+          <div class="qrcap">Scan to open on another device</div>
+        </div>
+        <p class="note">The link contains the key. <b>If it is lost, the file is gone for good.</b></p>
+      </div>
+    </div>
+    <div id="recentWrap" style="display:none;margin-top:22px">
+      <label style="font-size:13px;color:var(--muted);margin-bottom:8px;display:block">Your recent uploads (this device only)</label>
+      <div id="recentList"></div>
+    </div>
+    <p class="foot">anondrop &middot; hidden service on the Anyone network</p>
+  </section>
+
+  <section id="downloadView" class="centered" style="display:none">
+    <h1>Receive a file</h1>
+    <p class="sub">Decryption happens locally in your browser.</p>
+    <details class="faq">
+      <summary>How it works</summary>
+      <div class="faqbody">
+        The file is downloaded encrypted and decrypted <b>locally in your browser</b> using the key from the link. The server never sees the key or the contents. A successful decryption also proves the file was <b>not tampered with</b> (authenticated encryption).
+      </div>
+    </details>
+    <div class="card">
+      <div class="dl-title" id="dlName">Encrypted file</div>
+      <div class="note" id="dlInfo"></div>
+      <div id="dlNote" style="display:none;margin-top:12px;padding:12px;background:#0a1124;border:1px solid var(--line);border-radius:10px;font-size:14px;white-space:pre-wrap"></div>
+      <div id="dlPwWrap" style="display:none;margin-bottom:14px">
+        <label>This file is password protected</label>
+        <input type="password" id="dlPwInput" placeholder="Enter password" autocomplete="off">
+      </div>
+      <button id="dlBtn">Decrypt</button>
+      <!-- PREVIEW+FAQ PATCH -->
+      <div id="dlVerified" style="display:none;margin-top:14px;color:var(--ok);font-weight:600;font-size:14px">&#10003; Integrity verified (AES-256-GCM)</div>
+      <div id="dlZipList" style="display:none;margin-top:14px"></div>
+      <div id="dlPreview" style="display:none;margin-top:14px"></div>
+      <button id="dlSaveBtn" type="button" style="display:none">Download</button>
+      <div class="bar" id="dlBar"><i></i></div>
+      <div class="barlabel" id="dlBarLabel"></div>
+      <div class="err" id="dlErr"></div>
+    </div>
+    <p class="foot">anondrop &middot; hidden service on the Anyone network</p>
+  </section>
+</main>
+
+<script src="/lib/forge.min.js"></script>
+<script src="/lib/jszip.min.js"></script>
+<script src="/lib/qrcode.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+
+// --- base64url helpers (operate on forge byte strings) ---
+function bytes2b64url(byteStr){
+  let b64 = forge.util.encode64(byteStr);
+  return b64.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function b64url2bytes(s){
+  s = s.replace(/-/g,'+').replace(/_/g,'/');
+  while(s.length % 4) s += '=';
+  return forge.util.decode64(s);
+}
+function ab2bin(ab){
+  const u8 = new Uint8Array(ab); let s = '';
+  const CH = 0x8000;
+  for(let i=0;i<u8.length;i+=CH){ s += String.fromCharCode.apply(null, u8.subarray(i, i+CH)); }
+  return s;
+}
+function bin2ab(bin){
+  const u8 = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) u8[i] = bin.charCodeAt(i) & 0xff;
+  return u8.buffer;
+}
+function randBytes(n){
+  const u8 = new Uint8Array(n);
+  crypto.getRandomValues(u8);
+  let s=''; for(let i=0;i<n;i++) s += String.fromCharCode(u8[i]);
+  return s;
+}
+function fmtSize(n){
+  if(n<1024) return n+' B';
+  if(n<1048576) return (n/1024).toFixed(1)+' KB';
+  if(n<1073741824) return (n/1048576).toFixed(1)+' MB';
+  return (n/1073741824).toFixed(2)+' GB';
+}
+// --- AES-256-GCM via forge ---
+function gcmEncrypt(keyBin, ivBin, dataBin){
+  const c = forge.cipher.createCipher('AES-GCM', keyBin);
+  c.start({ iv: ivBin, tagLength: 128 });
+  c.update(forge.util.createBuffer(dataBin));
+  c.finish();
+  return c.output.getBytes() + c.mode.tag.getBytes();
+}
+// --- PASSWORD PROTECT PATCH: PBKDF2 key wrapping via forge ---
+function deriveWrapKey(password, saltBin){
+  // 200k iterations, 32-byte key (AES-256)
+  return forge.pkcs5.pbkdf2(password, saltBin, 200000, 32, forge.md.sha256.create());
+}
+function genPassword(len){
+  const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  const u8=new Uint8Array(len||20); crypto.getRandomValues(u8);
+  let s=''; for(let i=0;i<u8.length;i++) s+=alphabet[u8[i]%alphabet.length];
+  return s;
+}
+function gcmDecrypt(keyBin, ivBin, ctWithTagBin){
+  const ctLen = ctWithTagBin.length - 16;
+  const ct = ctWithTagBin.substring(0, ctLen);
+  const tag = ctWithTagBin.substring(ctLen);
+  const d = forge.cipher.createDecipher('AES-GCM', keyBin);
+  d.start({ iv: ivBin, tagLength: 128, tag: forge.util.createBuffer(tag) });
+  d.update(forge.util.createBuffer(ct));
+  if(!d.finish()) throw new Error('auth failed');
+  return d.output.getBytes();
+}
+// --- progress bar helpers ---
+function setBar(barSel, labelSel, pct, text){
+  $(barSel).style.display='block';
+  $(barSel).querySelector('i').style.width = pct + '%';
+  if(text !== undefined){ $(labelSel).style.display='block'; $(labelSel).textContent = text; }
+}
+
+// ---------- ROUTING ----------
+const hash = location.hash.slice(1);
+const params = new URLSearchParams(location.search);
+const dlId = params.get('d');
+if (dlId) { initDownload(dlId, hash); } else { initUpload(); }
+
+// ---------- UPLOAD ----------
+function initUpload(){
+  $('#uploadView').style.display='';
+  // PASSWORD PROTECT PATCH (upload UI wiring)
+  const pwOn=$('#pwOn'), pwWrap=$('#pwWrap'), pwInput=$('#pwInput');
+  pwOn.addEventListener('change',()=>{ pwWrap.style.display=pwOn.checked?'block':'none'; if(pwOn.checked && !pwInput.value){ /* leave empty for user choice */ } });
+  $('#pwGen').addEventListener('click',()=>{ pwInput.value=genPassword(20); pwInput.type='text'; });
+  let selected = [];   // array of File
+  const drop = $('#drop'), fileInput = $('#file');
+
+  drop.onclick = () => fileInput.click();
+  fileInput.onchange = () => { addFiles(fileInput.files); fileInput.value=''; };
+  ['dragover','dragenter'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over');}));
+  ['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over');}));
+  drop.addEventListener('drop', ev => { if(ev.dataTransfer.files.length) addFiles(ev.dataTransfer.files); });
+
+  function addFiles(list){
+    for(const f of list){
+      if(!selected.some(s => s.name===f.name && s.size===f.size && s.lastModified===f.lastModified)){
+        selected.push(f);
+      }
+    }
+    renderList();
+  }
+  function removeAt(i){ selected.splice(i,1); renderList(); }
+
+  // NOTE+RECENT PATCH: recent uploads management
+  function getRecent(){ try { return JSON.parse(localStorage.getItem('anondrop_uploads')||'[]'); } catch(_){ return []; } }
+  function saveRecent(list){ try { localStorage.setItem('anondrop_uploads', JSON.stringify(list)); } catch(_){} }
+  async function deleteUpload(id, token){
+    const r = await fetch('/api/file/'+id, { method:'DELETE', headers:{ 'X-Anondrop-Token': token } });
+    if(!r.ok && r.status!==404) throw new Error('HTTP '+r.status);
+    saveRecent(getRecent().filter(function(u){ return u.id!==id; }));
+    renderRecent();
+  }
+  function renderRecent(){
+    const wrap=document.getElementById('recentWrap'), list=document.getElementById('recentList');
+    if(!wrap||!list) return;
+    const items=getRecent();
+    if(!items.length){ wrap.style.display='none'; list.innerHTML=''; return; }
+    wrap.style.display='block'; list.innerHTML='';
+    items.forEach(function(u){
+      const row=document.createElement('div'); row.className='fitem';
+      const fn=document.createElement('div'); fn.className='fn'; fn.textContent=u.name||u.id;
+      const fs=document.createElement('div'); fs.className='fs'; fs.textContent=new Date(u.time).toLocaleString();
+      const rm=document.createElement('button'); rm.className='rm'; rm.type='button'; rm.textContent='Delete';
+      rm.onclick=async function(){ rm.disabled=true; rm.textContent='...'; try{ await deleteUpload(u.id,u.token); }catch(e){ alert('Delete failed: '+e.message); rm.disabled=false; rm.textContent='Delete'; } };
+      row.appendChild(fn); row.appendChild(fs); row.appendChild(rm);
+      list.appendChild(row);
+    });
+  }
+
+  // RESET UPLOAD PATCH
+  function resetUpload(){
+    selected = [];
+    renderList();
+    $('#result').style.display='none';
+    $('#shareLink').value='';
+    $('#qrbox').innerHTML='';
+    const pwShow=$('#pwShow'); if(pwShow) pwShow.style.display='none';
+    const pwOn=$('#pwOn'); if(pwOn){ pwOn.checked=false; }
+    const pwWrap=document.getElementById('pwWrap'); if(pwWrap) pwWrap.style.display='none';
+    const pwInput=$('#pwInput'); if(pwInput){ pwInput.value=''; pwInput.type='text'; }
+    const burn=$('#burn'); if(burn) burn.checked=false;
+    const ttl=document.getElementById('ttl'); if(ttl) ttl.value='168';
+    const ttlc=document.getElementById('ttlCustom'); if(ttlc) ttlc.style.display='none';
+    const bar=$('#bar'); if(bar){ bar.style.display='none'; const i=bar.querySelector('i'); if(i) i.style.width='0'; }
+    const bl=document.getElementById('barLabel'); if(bl){ bl.style.display='none'; bl.textContent=''; }
+    $('#upErr').style.display='none';
+    $('#upBtn').disabled=true;
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  document.getElementById('resetBtn').addEventListener('click', resetUpload);
+  // NOTE+RECENT PATCH: delete-this + init recent
+  const delThis=document.getElementById('delThisBtn');
+  if(delThis){ delThis.addEventListener('click', async function(){
+    if(!window.__lastUploadId) return;
+    if(!confirm('Delete this upload now?')) return;
+    delThis.disabled=true; delThis.textContent='...';
+    try{ await deleteUpload(window.__lastUploadId, window.__lastUploadToken); resetUpload(); }
+    catch(e){ alert('Delete failed: '+e.message); delThis.disabled=false; delThis.textContent='Delete this upload'; }
+  }); }
+  renderRecent();
+
+  function renderList(){
+    const wrap = $('#fileList');
+    wrap.innerHTML = '';
+    if(selected.length === 0){
+      wrap.classList.remove('show');
+      $('#upBtn').disabled = true;
+      $('#fileLabel').textContent = 'Up to 2 GB \u00b7 multiple files are bundled into a ZIP';
+      return;
+    }
+    wrap.classList.add('show');
+    let total = 0;
+    selected.forEach((f,i) => {
+      total += f.size;
+      const row = document.createElement('div');
+      row.className = 'fitem';
+      const fn = document.createElement('div'); fn.className='fn'; fn.textContent=f.name;
+      const fs = document.createElement('div'); fs.className='fs'; fs.textContent=fmtSize(f.size);
+      const rm = document.createElement('button'); rm.className='rm'; rm.type='button'; rm.textContent='Remove';
+      rm.onclick = () => removeAt(i);
+      row.appendChild(fn); row.appendChild(fs); row.appendChild(rm);
+      wrap.appendChild(row);
+    });
+    const tot = document.createElement('div'); tot.className='ftot';
+    tot.textContent = selected.length + (selected.length===1?' file \u00b7 ':' files \u00b7 ') + fmtSize(total)
+      + (selected.length>1 ? ' \u00b7 will be zipped' : '');
+    wrap.appendChild(tot);
+    $('#upBtn').disabled = false;
+  }
+
+  $('#upBtn').onclick = async () => {
+    if(selected.length === 0) return;
+    $('#upErr').style.display='none'; $('#result').style.display='none';
+    $('#upBtn').disabled=true;
+    try {
+      let dataBin, outName, outType;
+
+      if(selected.length === 1){
+        // single file: upload directly, no ZIP overhead
+        setBar('#bar','#barLabel', 10, 'Reading file...');
+        const data = await selected[0].arrayBuffer();
+        dataBin = ab2bin(data);
+        outName = selected[0].name;
+        outType = selected[0].type || 'application/octet-stream';
+      } else {
+        // multiple files: bundle into a ZIP
+        setBar('#bar','#barLabel', 5, 'Packing ZIP...');
+        const zip = new JSZip();
+        for(const f of selected){ zip.file(f.name, f); }
+        const zipBlob = await zip.generateAsync(
+          { type:'arraybuffer', compression:'DEFLATE', compressionOptions:{ level:6 } },
+          (m) => { setBar('#bar','#barLabel', 5 + Math.round(m.percent*0.20), 'Packing ZIP... ' + Math.round(m.percent) + '%'); }
+        );
+        dataBin = ab2bin(zipBlob);
+        outName = 'anondrop-bundle.zip';
+        outType = 'application/zip';
+      }
+
+      setBar('#bar','#barLabel', 30, 'Encrypting...');
+      const keyBin = randBytes(32);
+      const ivBin  = randBytes(12);
+      const ctBin  = gcmEncrypt(keyBin, ivBin, dataBin);
+      // NOTE+RECENT PATCH: optional begleittext verschluesseln
+      let encNote = null;
+      const noteVal = ($('#noteInput') ? $('#noteInput').value : '').trim();
+      if(noteVal){
+        const noteIv = randBytes(12);
+        const noteCt = gcmEncrypt(keyBin, noteIv, forge.util.encodeUtf8(noteVal));
+        encNote = { iv: bytes2b64url(noteIv), data: bytes2b64url(noteCt) };
+      }
+      const body   = bin2ab(ctBin);
+
+      function computeTtlMs(){
+        const sel=document.getElementById('ttl'); const v=sel?sel.value:'168';
+        if(v==='custom'){
+          const n=Math.max(1, Number(document.getElementById('ttlNum').value)||1);
+          const unit=document.getElementById('ttlUnit').value;
+          return unit==='hours' ? n*3600000 : n*86400000;
+        }
+        // Presets in Stunden codiert
+        return (Number(v)||168) * 3600000;
+      }
+      const meta = {
+        enc: { iv: bytes2b64url(ivBin), name: outName, type: outType, size: dataBin.length, note: encNote },
+        ttlMs: computeTtlMs(), burn: $('#burn').checked
+      };
+
+      // real upload progress via XHR
+      const out = await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/upload');
+        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+        xhr.setRequestHeader('X-Anondrop-Meta', JSON.stringify(meta));
+        xhr.upload.onprogress = (e) => {
+          if(e.lengthComputable){
+            const pct = 35 + Math.round((e.loaded / e.total) * 60); // 35 -> 95
+            setBar('#bar','#barLabel', pct, 'Uploading... ' + Math.round((e.loaded/e.total)*100) + '%');
+          }
+        };
+        xhr.onload = () => {
+          if(xhr.status >= 200 && xhr.status < 300){
+            try { resolve(JSON.parse(xhr.responseText)); }
+            catch(_){ reject(new Error('Bad server response.')); }
+          } else if(xhr.status === 507){ /* QUOTA FRONTEND PATCH */
+            reject(new Error('Storage is full \u2013 please try again later.'));
+          } else if(xhr.status === 413){
+            reject(new Error('File is too large.'));
+          } else { reject(new Error('Upload failed (' + xhr.status + ')')); }
+        };
+        xhr.onerror = () => reject(new Error('Network error during upload.'));
+        xhr.send(body);
+      });
+
+      setBar('#bar','#barLabel', 100, 'Done');
+      // PASSWORD PROTECT PATCH: optional wrapping of fileKey with password
+      let link;
+      const usePw = $('#pwOn').checked;
+      const chosenPw = $('#pwInput').value;
+      if(usePw && chosenPw){
+        const saltBin = randBytes(16);
+        const wrapIv  = randBytes(12);
+        const wrapKey = deriveWrapKey(chosenPw, saltBin);
+        const wrappedKey = gcmEncrypt(wrapKey, wrapIv, keyBin); // encrypt the fileKey
+        const frag = 'p1.' + bytes2b64url(saltBin) + '.' + bytes2b64url(wrapIv) + '.' + bytes2b64url(wrappedKey);
+        link = location.origin + '/?d=' + out.id + '#' + frag;
+        $('#pwShareVal').value = chosenPw;
+        $('#pwShow').style.display='block';
+      } else {
+        link = location.origin + '/?d=' + out.id + '#' + bytes2b64url(keyBin);
+        $('#pwShow').style.display='none';
+      }
+      $('#shareLink').value = link;
+      // NOTE+RECENT PATCH: upload merken (id, name, token)
+      try {
+        const list = JSON.parse(localStorage.getItem('anondrop_uploads')||'[]');
+        list.unshift({ id: out.id, name: (selected.length===1?selected[0].name:'anondrop-bundle.zip'), token: out.adminToken, link: link, time: Date.now() });
+        localStorage.setItem('anondrop_uploads', JSON.stringify(list.slice(0,20)));
+      } catch(_){}
+      window.__lastUploadId = out.id; window.__lastUploadToken = out.adminToken;
+      renderRecent();
+      $('#result').style.display='block';
+      renderQR(link);
+    } catch(e){
+      $('#upErr').textContent = e.message || 'Upload error.';
+      $('#upErr').style.display='block';
+      $('#upBtn').disabled=false;
+    }
+  };
+
+  function renderQR(link){
+    try {
+      const qr = qrcode(0, 'M');   // 0 = auto version, M = error correction
+      qr.addData(link);
+      qr.make();
+      $('#qrbox').innerHTML = qr.createImgTag(4, 0); // cell size 4px, no margin
+      const img = $('#qrbox').querySelector('img');
+      if(img){ img.removeAttribute('width'); img.removeAttribute('height'); }
+    } catch(_){
+      $('#qrbox').parentElement.style.display='none'; // link too long for QR: hide gracefully
+    }
+  }
+
+  $('#copyBtn').onclick = () => {
+    const i=$('#shareLink'); i.select(); navigator.clipboard?.writeText(i.value);
+    $('#copyBtn').textContent='Copied'; setTimeout(()=>$('#copyBtn').textContent='Copy',1500);
+  };
+  $('#openBtn').onclick = () => {
+    window.open($('#shareLink').value, '_blank', 'noopener');
+  };
+  $('#pwCopyBtn').onclick = () => {
+    const i=$('#pwShareVal'); i.select(); navigator.clipboard?.writeText(i.value);
+    $('#pwCopyBtn').textContent='Copied'; setTimeout(()=>$('#pwCopyBtn').textContent='Copy',1500);
+  };
+}
+
+// ---------- DOWNLOAD ----------
+// ZIP PREVIEW PATCH: shared preview helpers
+function mimeFromName(name){
+  const ext=(name.split('.').pop()||'').toLowerCase();
+  const map={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp',bmp:'image/bmp',svg:'image/svg+xml',
+             pdf:'application/pdf',
+             txt:'text/plain',md:'text/plain',csv:'text/plain',log:'text/plain',json:'text/plain',xml:'text/plain',html:'text/plain',js:'text/plain',css:'text/plain'};
+  return map[ext]||'application/octet-stream';
+}
+function renderPreviewInto(container, arrayBuffer, type){
+  const MAXP=5*1024*1024;
+  container.innerHTML='';
+  if(arrayBuffer.byteLength>MAXP){ container.style.display='none'; return false; }
+  if(type.indexOf('image/')===0){
+    const url=URL.createObjectURL(new Blob([arrayBuffer],{type:type}));
+    const img=document.createElement('img'); img.src=url; img.onload=()=>setTimeout(()=>URL.revokeObjectURL(url),8000);
+    container.appendChild(img); container.style.display='block'; return true;
+  } else if(type==='application/pdf'){
+    const url=URL.createObjectURL(new Blob([arrayBuffer],{type:'application/pdf'}));
+    const ifr=document.createElement('iframe'); ifr.src=url; container.appendChild(ifr); container.style.display='block'; return true;
+  } else if(type.indexOf('text/')===0){
+    let txt=''; try{ txt=forge.util.decodeUtf8(ab2bin(arrayBuffer)); }catch(_){ txt=''; }
+    const pre=document.createElement('pre'); pre.textContent=txt.slice(0,20000); container.appendChild(pre); container.style.display='block'; return true;
+  }
+  container.style.display='none'; return false;
+}
+
+async function initDownload(id, keyStr){
+  $('#downloadView').style.display='';
+  // PASSWORD PROTECT PATCH: show password field if link is wrapped
+  if(keyStr && keyStr.indexOf('p1.')===0){ $('#dlPwWrap').style.display='block'; }
+  let metaInfo=null;
+  try {
+    const r = await fetch('/api/file/'+id);
+    if(!r.ok) throw new Error('File not found or expired.');
+    metaInfo = await r.json();
+    const e = metaInfo.enc || {};
+    $('#dlName').textContent = e.name || 'Encrypted file';
+    let info = e.size ? fmtSize(e.size) : '';
+    if(metaInfo.expires_at){
+      const ms=metaInfo.expires_at - Date.now();
+      let rem;
+      if(ms<=0){ rem='expired'; }
+      else if(ms<3600000){ rem='expires in '+Math.max(1,Math.round(ms/60000))+' min'; }
+      else if(ms<86400000){ rem='expires in '+Math.round(ms/3600000)+' h'; }
+      else { rem='expires in '+Math.round(ms/86400000)+' d'; }
+      info += (info?' \u00b7 ':'') + rem;
+    }
+    $('#dlInfo').textContent = info;
+    if(metaInfo.burn){
+      const b=document.getElementById('dlInfo');
+      const w=document.createElement('div');
+      w.style.cssText='margin-top:8px;padding:8px 12px;border-radius:10px;background:rgba(255,170,0,.12);border:1px solid var(--warn);color:var(--warn);font-size:13px;font-weight:600';
+      w.textContent='\u26a0 One-time link \u2013 this file is permanently deleted after the first download.';
+      if(b&&b.parentNode) b.parentNode.insertBefore(w, b.nextSibling);
+    }
+  } catch(e){ $('#dlErr').textContent=e.message; $('#dlErr').style.display='block'; $('#dlBtn').disabled=true; return; }
+
+  $('#dlBtn').onclick = async () => {
+    $('#dlErr').style.display='none';
+    if(!keyStr){ $('#dlErr').textContent='No key in the link.'; $('#dlErr').style.display='block'; return; }
+    $('#dlBtn').disabled=true;
+    setBar('#dlBar','#dlBarLabel', 15, 'Downloading...');
+    try {
+      const e = metaInfo.enc;
+      let keyBin;
+      // PASSWORD PROTECT PATCH: detect wrapped key fragment
+      if(keyStr && keyStr.indexOf('p1.')===0){
+        const parts=keyStr.split('.');
+        if(parts.length!==4) throw new Error('Bad link.');
+        const saltBin=b64url2bytes(parts[1]);
+        const wrapIv =b64url2bytes(parts[2]);
+        const wrapped=b64url2bytes(parts[3]);
+        const pw=$('#dlPwInput').value;
+        if(!pw){ throw new Error('__NEED_PW__'); }
+        const wrapKey=deriveWrapKey(pw, saltBin);
+        try { keyBin=gcmDecrypt(wrapKey, wrapIv, wrapped); }
+        catch(_){ throw new Error('__BAD_PW__'); }
+      } else {
+        keyBin = b64url2bytes(keyStr);
+      }
+      const ivBin  = b64url2bytes(e.iv);
+
+      // download with progress
+      const ct = await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', '/api/download/'+id);
+        xhr.responseType = 'arraybuffer';
+        xhr.onprogress = (ev) => {
+          if(ev.lengthComputable){
+            const pct = 15 + Math.round((ev.loaded/ev.total) * 55); // 15 -> 70
+            setBar('#dlBar','#dlBarLabel', pct, 'Downloading... ' + Math.round((ev.loaded/ev.total)*100) + '%');
+          }
+        };
+        xhr.onload = () => {
+          if(xhr.status >= 200 && xhr.status < 300) resolve(xhr.response);
+          else reject(new Error('Download failed (' + xhr.status + ')'));
+        };
+        xhr.onerror = () => reject(new Error('Network error during download.'));
+        xhr.send();
+      });
+
+      setBar('#dlBar','#dlBarLabel', 80, 'Decrypting...');
+      // NOTE+RECENT PATCH: Begleittext entschluesseln (falls vorhanden)
+      try {
+        const en = (metaInfo.enc && metaInfo.enc.note) ? metaInfo.enc.note : null;
+        if(en && en.iv && en.data){
+          const noteBin = gcmDecrypt(keyBin, b64url2bytes(en.iv), b64url2bytes(en.data));
+          const noteTxt = forge.util.decodeUtf8(noteBin);
+          const el=document.getElementById('dlNote');
+          if(el){ el.textContent=noteTxt; el.style.display='block'; }
+        }
+      } catch(_){}
+      const plainBin = gcmDecrypt(keyBin, ivBin, ab2bin(ct));
+      // PREVIEW+FAQ PATCH: decryption succeeded => integrity verified
+      $('#dlBar').querySelector('i').style.width='100%';
+      document.getElementById('dlVerified').style.display='block';
+
+      const e2 = metaInfo.enc || {};
+      const fileName = e2.name || 'download';
+      const fileType = e2.type || 'application/octet-stream';
+      const plainAb = bin2ab(plainBin);
+
+      // Save-Button aktivieren (eigentlicher Download)
+      const saveBtn = document.getElementById('dlSaveBtn');
+      saveBtn.style.display='block';
+      saveBtn.onclick = () => {
+        const blob = new Blob([plainAb], {type: fileType});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href=url; a.download=fileName;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(()=>URL.revokeObjectURL(url), 4000);
+      };
+
+      // ZIP-Inhalt auflisten (wenn ZIP)
+      try {
+        const isZip = /\.zip$/i.test(fileName) || (plainBin.length>1 && plainBin.charCodeAt(0)===0x50 && plainBin.charCodeAt(1)===0x4b);
+        if(isZip && typeof JSZip!=='undefined'){
+          const zip = await JSZip.loadAsync(plainAb);
+          const names = Object.keys(zip.files).filter(n=>!zip.files[n].dir);
+          const wrap=document.getElementById('dlZipList');
+          wrap.innerHTML='<label style="font-size:13px;color:var(--muted);margin-bottom:8px;display:block">'+names.length+' file'+(names.length===1?'':'s')+' in this archive</label>';
+          for(const n of names){
+            const fobj=zip.files[n];
+            const item=document.createElement('div'); item.className='fitem zitem';
+            const rowEl=document.createElement('div'); rowEl.className='zrow';
+            const fn=document.createElement('div'); fn.className='fn'; fn.textContent=n;
+            const ptype=mimeFromName(n);
+            const canPrev=(ptype.indexOf('image/')===0||ptype==='application/pdf'||ptype.indexOf('text/')===0);
+            const prevWrap=document.createElement('div'); prevWrap.className='zprev'; prevWrap.style.display='none';
+            const pv=document.createElement('button'); pv.className='rm'; pv.type='button'; pv.textContent='Preview';
+            if(!canPrev){ pv.disabled=true; pv.style.opacity='.4'; pv.title='No preview for this type'; }
+            pv.onclick=async()=>{
+              if(prevWrap.style.display!=='none'){ prevWrap.style.display='none'; prevWrap.innerHTML=''; pv.textContent='Preview'; return; }
+              pv.disabled=true; pv.textContent='...';
+              try{ const ab=await fobj.async('arraybuffer'); const ok=renderPreviewInto(prevWrap, ab, ptype); pv.textContent=ok?'Hide':'Preview'; if(!ok) alert('File too large or not previewable.'); }
+              catch(e){ alert('Preview failed: '+e.message); pv.textContent='Preview'; }
+              pv.disabled=false;
+            };
+            const dl=document.createElement('button'); dl.className='rm'; dl.type='button'; dl.textContent='Save';
+            dl.onclick=async()=>{ const ab=await fobj.async('arraybuffer'); const b=new Blob([ab]); const u=URL.createObjectURL(b); const a=document.createElement('a'); a.href=u; a.download=n.split('/').pop(); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); };
+            rowEl.appendChild(fn); rowEl.appendChild(pv); rowEl.appendChild(dl);
+            item.appendChild(rowEl); item.appendChild(prevWrap);
+            wrap.appendChild(item);
+          }
+          wrap.style.display='block';
+        }
+      } catch(_){}
+
+      // Vorschau (<=5MB, Bild/PDF/Text)
+      try {
+        const MAXP = 5*1024*1024;
+        if(plainBin.length<=MAXP){
+          const pv=document.getElementById('dlPreview');
+          if(fileType.indexOf('image/')===0){
+            const url=URL.createObjectURL(new Blob([plainAb],{type:fileType}));
+            const img=document.createElement('img'); img.src=url; img.onload=()=>setTimeout(()=>URL.revokeObjectURL(url),8000);
+            pv.innerHTML=''; pv.appendChild(img); pv.style.display='block';
+          } else if(fileType==='application/pdf'){
+            const url=URL.createObjectURL(new Blob([plainAb],{type:'application/pdf'}));
+            const ifr=document.createElement('iframe'); ifr.src=url;
+            pv.innerHTML=''; pv.appendChild(ifr); pv.style.display='block';
+          } else if(fileType.indexOf('text/')===0){
+            const txt=forge.util.decodeUtf8(plainBin).slice(0,20000);
+            const pre=document.createElement('pre'); pre.textContent=txt;
+            pv.innerHTML=''; pv.appendChild(pre); pv.style.display='block';
+          }
+        }
+      } catch(_){}
+
+      // dlBtn ausblenden, da Entschluesselung erledigt ist
+      $('#dlBtn').style.display='none';
+    } catch(err){
+      if(err && err.message==='__NEED_PW__'){ $('#dlErr').textContent='Please enter the password.'; }
+      else if(err && err.message==='__BAD_PW__'){ $('#dlErr').textContent='Wrong password.'; }
+      else { $('#dlErr').textContent='Decryption failed. Wrong or incomplete link?'; }
+      $('#dlErr').style.display='block'; $('#dlBtn').disabled=false;
+    }
+  };
+}
+</script>
+<script>/* TTL FLEX UI toggle */
+document.addEventListener('change',function(ev){
+  if(ev.target && ev.target.id==='ttl'){
+    var c=document.getElementById('ttlCustom');
+    if(c) c.style.display = (ev.target.value==='custom') ? 'flex' : 'none';
+  }
+});
+</script>
+</body>
+</html>

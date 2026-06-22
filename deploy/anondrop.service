@@ -1,0 +1,16 @@
+[Unit]
+Description=anondrop backend
+After=network.target
+
+[Service]
+Type=simple
+User=rob
+WorkingDirectory=/opt/anondrop/backend
+ExecStart=/usr/bin/node /opt/anondrop/backend/server.js
+Restart=on-failure
+RestartSec=3
+Environment=ANONDROP_ADMIN_USER=admin
+Environment=ANONDROP_ADMIN_PASS=CHANGE_ME
+
+[Install]
+WantedBy=multi-user.target
